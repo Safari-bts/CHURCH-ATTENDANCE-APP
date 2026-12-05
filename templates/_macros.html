@@ -1,5 +1,13 @@
 {# Shared template helpers. #}
 
+{% macro theme_toggle(extra_class='') %}
+<button type="button" class="btn btn-ghost btn-icon theme-toggle {{ extra_class }}"
+        title="Switch dark / light mode" aria-label="Switch dark or light mode">
+    <i class="bi bi-moon-stars"></i>
+    <i class="bi bi-sun"></i>
+</button>
+{% endmacro %}
+
 {% macro flash_messages() %}
     {% with messages = get_flashed_messages(with_categories=true) %}
       {% for category, message in messages %}

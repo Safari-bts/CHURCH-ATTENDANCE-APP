@@ -53,27 +53,37 @@
 {% if weeks %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 <script>
-    const css = getComputedStyle(document.documentElement);
-    const color = name => css.getPropertyValue(name).trim();
+    const color = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
     const COLORS = { males: color('--males'), females: color('--females'), children: color('--children') };
 
-    Chart.defaults.color = '#8b95a9';
     Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
-    Chart.defaults.borderColor = 'rgba(148, 163, 184, 0.1)';
     Chart.defaults.plugins.legend.labels.usePointStyle = true;
     Chart.defaults.plugins.legend.labels.pointStyle = 'circle';
-    Chart.defaults.plugins.tooltip.backgroundColor = 'rgba(17, 26, 46, 0.95)';
-    Chart.defaults.plugins.tooltip.borderColor = 'rgba(148, 163, 184, 0.25)';
     Chart.defaults.plugins.tooltip.borderWidth = 1;
     Chart.defaults.plugins.tooltip.padding = 10;
+
+    // Text, grid and tooltip colours follow the current dark/light theme.
+    function applyThemeColours() {
+        Chart.defaults.color = color('--muted');
+        Chart.defaults.borderColor = color('--border');
+        Chart.defaults.plugins.tooltip.backgroundColor = color('--surface-solid');
+        Chart.defaults.plugins.tooltip.titleColor = color('--text');
+        Chart.defaults.plugins.tooltip.bodyColor = color('--text');
+        Chart.defaults.plugins.tooltip.borderColor = color('--border-strong');
+    }
 
     const males = {{ males|tojson }};
     const females = {{ females|tojson }};
     const children = {{ children|tojson }};
     const sum = a => a.reduce((x, y) => x + y, 0);
 
+    let charts = [];
+    function drawCharts() {
+    charts.forEach(c => c.destroy());
+    applyThemeColours();
+
     // Weekly stacked bars, with the total as a line on top.
-    new Chart(document.getElementById('weeklyChart'), {
+    charts.push(new Chart(document.getElementById('weeklyChart'), {
         data: {
             labels: {{ weeks|tojson }},
             datasets: [
@@ -93,16 +103,16 @@
                 y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
             }
         }
-    });
+    }));
 
     // Share of each group.
-    new Chart(document.getElementById('mixChart'), {
+    charts.push(new Chart(document.getElementById('mixChart'), {
         type: 'doughnut',
         data: {
             labels: ['Males', 'Females', 'Children'],
             datasets: [{ data: [sum(males), sum(females), sum(children)],
                          backgroundColor: [COLORS.males, COLORS.females, COLORS.children],
-                         borderColor: '#111a2e', borderWidth: 3, hoverOffset: 8 }]
+                         borderColor: color('--surface-solid'), borderWidth: 3, hoverOffset: 8 }]
         },
         options: {
             maintainAspectRatio: false,
@@ -115,10 +125,10 @@
                 } } }
             }
         }
-    });
+    }));
 
     // Average per service.
-    new Chart(document.getElementById('serviceChart'), {
+    charts.push(new Chart(document.getElementById('serviceChart'), {
         type: 'bar',
         data: {
             labels: {{ service_names|tojson }},
@@ -131,7 +141,11 @@
             plugins: { legend: { display: false } },
             scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } }
         }
-    });
+    }));
+    }
+
+    drawCharts();
+    window.addEventListener('themechange', drawCharts);
 </script>
 {% endif %}
 {% endblock %}

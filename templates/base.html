@@ -4,6 +4,15 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#070b16">
+    <script>
+        // Apply the saved theme before the page draws, so it never flashes the wrong colours.
+        (function () {
+            var theme = 'dark';
+            try { theme = localStorage.getItem('theme') || 'dark'; } catch (e) {}
+            document.documentElement.setAttribute('data-bs-theme', theme);
+            document.querySelector('meta[name="theme-color"]').content = theme === 'light' ? '#f4f6fb' : '#070b16';
+        })();
+    </script>
     <title>{% block title %}Church Attendance{% endblock %} · Church Attendance</title>
     <link rel="icon" href="{{ url_for('static', filename='BACKGROUND1.jpeg') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -15,7 +24,7 @@
     {% block head %}{% endblock %}
 </head>
 <body>
-{% from "_macros.html" import flash_messages %}
+{% from "_macros.html" import flash_messages, theme_toggle %}
 
 {% block body %}
 {% set nav = [
@@ -30,10 +39,13 @@
             <span>Attendance<small>Church Dashboard</small></span>
         </a>
 
-        <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
-                aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
-            <i class="bi bi-list fs-3"></i>
-        </button>
+        <div class="d-flex align-items-center gap-1 ms-auto ms-md-2 order-md-last">
+            {{ theme_toggle() }}
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#mainNav"
+                    aria-controls="mainNav" aria-expanded="false" aria-label="Toggle navigation">
+                <i class="bi bi-list fs-3"></i>
+            </button>
+        </div>
 
         <div class="collapse navbar-collapse" id="mainNav">
             <ul class="navbar-nav mx-auto gap-1 my-3 my-md-0">
@@ -79,6 +91,21 @@
 {% endblock %}
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // Dark/light switch: remembers the choice and tells charts to redraw.
+    document.querySelectorAll('.theme-toggle').forEach(function (button) {
+        button.addEventListener('click', function () {
+            var root = document.documentElement;
+            var next = root.getAttribute('data-bs-theme') === 'light' ? 'dark' : 'light';
+            root.classList.add('theme-transition');
+            root.setAttribute('data-bs-theme', next);
+            document.querySelector('meta[name="theme-color"]').content = next === 'light' ? '#f4f6fb' : '#070b16';
+            try { localStorage.setItem('theme', next); } catch (e) {}
+            window.dispatchEvent(new CustomEvent('themechange', { detail: next }));
+            setTimeout(function () { root.classList.remove('theme-transition'); }, 350);
+        });
+    });
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

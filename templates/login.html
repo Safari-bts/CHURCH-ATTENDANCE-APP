@@ -1,9 +1,10 @@
 {% extends "base.html" %}
-{% from "_macros.html" import flash_messages %}
+{% from "_macros.html" import flash_messages, theme_toggle %}
 
 {% block title %}Sign in{% endblock %}
 
 {% block body %}
+{{ theme_toggle('theme-toggle-floating') }}
 <div class="auth-wrap">
     <div class="auth-card fade-up">
         <img src="{{ url_for('static', filename='BACKGROUND1.jpeg') }}" alt="Church logo" class="auth-logo">
