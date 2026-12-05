@@ -8,6 +8,7 @@ __pycache__/
 
 # Local data and secrets (never commit these)
 users.json
+attendance.json
 .env
 
 # Generated exports
@@ -15,3 +16,6 @@ users.json
 
 # macOS
 .DS_Store
+
+# Local SQLite database
+instance/

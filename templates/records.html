@@ -62,8 +62,8 @@
                 <td>{{ record.recorded_by }}</td>
                 <td>
                     {% if session.get('role') == 'admin' %}
-                        <a href="{{ url_for('edit', record_id=loop.index0) }}">Edit</a> |
-                        <a href="{{ url_for('delete', record_id=loop.index0) }}" onclick="return confirm('Delete this record?')">Delete</a>
+                        <a href="{{ url_for('edit', record_id=record.id) }}">Edit</a> |
+                        <a href="{{ url_for('delete', record_id=record.id) }}" onclick="return confirm('Delete this record?')">Delete</a>
                     {% else %}
                         <span class="text-muted">N/A</span>
                     {% endif %}

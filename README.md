@@ -1,90 +1,72 @@
 # CHURCH ATTENDANCE APP
 
-A simple Flask application for managing church attendance records, user authentication, and data visualization.
+A simple Flask application for recording church service attendance, with user logins, charts and Excel export.
 
 ## Features
 
-*   **User Authentication:** Secure login and registration for users.
-*   **Attendance Tracking:** Record attendance for various services or events.
-*   **User Management:** Add, edit, and delete user accounts.
-*   **Data Visualization:** View attendance data through interactive charts.
-*   **Data Export:** Export attendance records to an Excel file.
+*   **Logins with roles:** Admins and ushers. Only admins can add users and edit or delete records.
+*   **Attendance tracking:** Record males, females and children for each service.
+*   **Charts:** Weekly attendance as a bar chart.
+*   **Excel export:** Download all records as an `.xlsx` file.
 
-## Setup Instructions
+## Running locally
 
-Follow these steps to set up and run the application locally.
-
-### 1. Clone the Repository
-
-```bash
-git clone https://github.com/Safari-bts/CHURCH-ATTENDANCE-APP
-cd "CHURCH ATTENDANCE APP"
-```
-
-*(Note: Replace `<repository_url>` with the actual URL of your Git repository if applicable. If you downloaded the project, you can skip this step.)*
-
-### 2. Create a Virtual Environment
-
-It's recommended to use a virtual environment to manage dependencies.
-
-```bash
-python3 -m venv venv
-```
-
-### 3. Activate the Virtual Environment
-
-*   **On Linux/macOS:**
+1. Clone the repository:
 
     ```bash
-    source venv/bin/activate
+    git clone https://github.com/Safari-bts/CHURCH-ATTENDANCE-APP
+    cd CHURCH-ATTENDANCE-APP
     ```
 
-*   **On Windows:**
+2. Create and activate a virtual environment. Use Python 3.12 or 3.13 (pandas has no ready-made build for newer versions yet):
 
     ```bash
-    .\venv\Scripts\activate
+    python3.12 -m venv venv
+    source venv/bin/activate        # Windows: .\venv\Scripts\activate
     ```
 
-### 4. Install Dependencies
+3. Install dependencies:
 
-```bash
-pip install Flask pandas openpyxl matplotlib
-```
-
-### 5. Initialize Data Files
-
-The application uses `users.json` and `attendance.json` for data storage. Ensure these files exist in the root directory. If they don't, create them as empty JSON arrays:
-
-*   `users.json`:
-    ```json
-    []
-    ```
-*   `attendance.json`:
-    ```json
-    []
+    ```bash
+    pip install -r requirements.txt
     ```
 
-### 6. Run the Application
+4. Create the first admin and run the app:
 
-```bash
-flask run
-```
+    ```bash
+    export ADMIN_USERNAME=admin
+    export ADMIN_PASSWORD='choose-a-strong-password'
+    flask run
+    ```
 
-The application will typically run on `http://127.0.0.1:5000/`.
+    Open `http://127.0.0.1:5000/` and log in. Add other users from the **Add User** page.
 
-## Usage
+Locally, data is stored in a SQLite file at `instance/attendance.db`, so you don't need a database server.
 
-1.  **Register:** Create a new user account.
-2.  **Login:** Log in with your registered credentials.
-3.  **Manage Attendance:** Record attendance, view records, and edit entries.
-4.  **View Charts:** Access the chart page to visualize attendance data.
-5.  **Export Data:** Use the export feature to download attendance records.
+## Deploying to Render
 
-## Technologies Used
+1. Create a **PostgreSQL** database on Render.
+2. On the web service's **Environment** tab, set:
 
-*   **Flask:** Web framework
-*   **HTML/CSS/JavaScript:** Frontend developmentgemi22
-*   **Pandas:** Data manipulation (inferred for Excel export and data processing)
-*   **Openpyxl:** Reading and writing Excel files (inferred for Excel export)
-*   **Matplotlib (or similar library):** Charting (inferred for data visualization)
-*   **JSON:** Data storage
+    | Variable | Value |
+    | --- | --- |
+    | `DATABASE_URL` | The database's **Internal Database URL** |
+    | `SECRET_KEY` | A long random string, e.g. from `python3 -c "import secrets; print(secrets.token_hex(32))"` |
+    | `ADMIN_USERNAME` | Username for the first admin |
+    | `ADMIN_PASSWORD` | A strong password for the first admin |
+
+3. Deploy. The app creates its tables on startup.
+
+`ADMIN_USERNAME` and `ADMIN_PASSWORD` are only used when the database has no users yet. Changing them later does not change existing accounts.
+
+## Moving from the old JSON files
+
+Earlier versions stored data in `users.json` and `attendance.json`. When the app starts with an empty database, it imports these files if they exist (plain-text passwords are hashed during import). After that the JSON files are ignored.
+
+## Technologies used
+
+*   **Flask** and **Flask-SQLAlchemy**: web framework and database access
+*   **PostgreSQL** (production) / **SQLite** (local): data storage
+*   **Bootstrap** and **Chart.js**: page styling and charts
+*   **pandas** and **openpyxl**: Excel export
+*   **gunicorn**: production web server
