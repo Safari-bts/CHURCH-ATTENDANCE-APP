@@ -21,26 +21,33 @@
 <div class="container mt-4" style="max-width: 500px;">
     <h3 class="text-center mb-4">Edit Attendance</h3>
 
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, message in messages %}
+          <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
     <form method="POST">
         <label>Date:</label>
         <input type="date" name="date" value="{{ record.date }}" class="form-control mb-3" required>
 
         <label>Service:</label>
         <select name="service" class="form-control mb-3" required>
-            <option value="Wednesday Evening Service" {% if record.service == 'Wednesday Evening Service' %}selected{% endif %}>Wednesday Evening Service</option>
-            <option value="Friday Revival Service" {% if record.service == 'Friday Revival Service' %}selected{% endif %}>Friday Revival Service</option>
-            <option value="Sunday First Service" {% if record.service == 'Sunday First Service' %}selected{% endif %}>Sunday First Service</option>
-            <option value="Sunday Second Service" {% if record.service == 'Sunday Second Service' %}selected{% endif %}>Sunday Second Service</option>
+            {% for s in services %}
+            <option value="{{ s }}" {% if record.service == s %}selected{% endif %}>{{ s }}</option>
+            {% endfor %}
         </select>
 
         <label>Males:</label>
-        <input type="number" name="males" value="{{ record.males }}" class="form-control mb-3" required>
+        <input type="number" min="0" step="1" name="males" value="{{ record.males }}" class="form-control mb-3" required>
 
         <label>Females:</label>
-        <input type="number" name="females" value="{{ record.females }}" class="form-control mb-3" required>
+        <input type="number" min="0" step="1" name="females" value="{{ record.females }}" class="form-control mb-3" required>
 
         <label>Children:</label>
-        <input type="number" name="children" value="{{ record.children }}" class="form-control mb-3" required>
+        <input type="number" min="0" step="1" name="children" value="{{ record.children }}" class="form-control mb-3" required>
 
         <button type="submit" class="btn btn-primary w-100">Update Record</button>
     </form>

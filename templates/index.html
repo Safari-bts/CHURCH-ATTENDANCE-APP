@@ -36,20 +36,19 @@
 
         <label>Service:</label>
         <select name="service" class="form-control mb-3" required>
-            <option value="Wednesday Evening Service">Wednesday Evening Service</option>
-            <option value="Friday Revival Service">Friday Revival Service</option>
-            <option value="Sunday First Service">Sunday First Service</option>
-            <option value="Sunday Second Service">Sunday Second Service</option>
+            {% for s in services %}
+            <option value="{{ s }}">{{ s }}</option>
+            {% endfor %}
         </select>
 
         <label>Males:</label>
-        <input type="number" name="males" class="form-control mb-3" required>
+        <input type="number" min="0" step="1" name="males" class="form-control mb-3" required>
 
         <label>Females:</label>
-        <input type="number" name="females" class="form-control mb-3" required>
+        <input type="number" min="0" step="1" name="females" class="form-control mb-3" required>
 
         <label>Children:</label>
-        <input type="number" name="children" class="form-control mb-3" required>
+        <input type="number" min="0" step="1" name="children" class="form-control mb-3" required>
 
         <button type="submit" class="btn btn-success w-100">Submit Attendance</button>
     </form>

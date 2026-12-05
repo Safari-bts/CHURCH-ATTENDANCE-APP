@@ -4,13 +4,31 @@ from datetime import datetime
 import pandas as pd
 import json
 import os
+import secrets
 from collections import defaultdict
 
 app = Flask(__name__)
-app.secret_key = 'your-secret-key'
+
+# The secret key signs session cookies. It must be secret and stable,
+# so it comes from the environment (set SECRET_KEY on Render).
+app.secret_key = os.environ.get("SECRET_KEY")
+if not app.secret_key:
+    app.secret_key = secrets.token_hex(32)
+    print("WARNING: SECRET_KEY is not set; using a random key. "
+          "Everyone will be logged out whenever the app restarts.")
 
 DATA_FILE = 'attendance.json'
 USERS_FILE = 'users.json'
+
+SERVICES = [
+    "Wednesday Evening Service",
+    "Friday Revival Service",
+    "Sunday First Service",
+    "Sunday Second Service",
+]
+
+# Prefixes of hashes produced by werkzeug's generate_password_hash.
+HASH_PREFIXES = ("scrypt:", "pbkdf2:")
 
 def load_data():
     if not os.path.exists(DATA_FILE):
@@ -25,15 +43,67 @@ def save_data(data):
     with open(DATA_FILE, 'w') as f:
         json.dump(data, f, indent=4)
 
+def save_users(users):
+    with open(USERS_FILE, "w") as f:
+        json.dump(users, f, indent=4)
+
 def load_users():
     if not os.path.exists(USERS_FILE):
-        return []
+        # First run: create the initial admin from environment variables.
+        admin_user = os.environ.get("ADMIN_USERNAME")
+        admin_password = os.environ.get("ADMIN_PASSWORD")
+        if not (admin_user and admin_password):
+            return []
+        users = [{
+            "username": admin_user,
+            "password": generate_password_hash(admin_password),
+            "role": "admin",
+        }]
+        save_users(users)
+        return users
+
     with open(USERS_FILE) as f:
         users = json.load(f)
-        for user in users:
-            if not user["password"].startswith("pbkdf2:sha256"):
-                user["password"] = generate_password_hash(user["password"])
-        return users
+
+    # Hash any passwords still stored in plain text, and save them once,
+    # so the file never keeps plain-text passwords and hashes are never re-hashed.
+    changed = False
+    for user in users:
+        if not user["password"].startswith(HASH_PREFIXES):
+            user["password"] = generate_password_hash(user["password"])
+            changed = True
+    if changed:
+        save_users(users)
+    return users
+
+def parse_attendance_form(form):
+    """Validate the attendance form. Returns (fields, error_message)."""
+    date = form.get("date", "").strip()
+    try:
+        datetime.strptime(date, "%Y-%m-%d")
+    except ValueError:
+        return None, "Please enter a valid date."
+
+    service = form.get("service", "")
+    if service not in SERVICES:
+        return None, "Please choose a valid service."
+
+    counts = {}
+    for field in ("males", "females", "children"):
+        try:
+            value = int(form.get(field, ""))
+        except ValueError:
+            return None, f"{field.capitalize()} must be a whole number."
+        if value < 0:
+            return None, f"{field.capitalize()} cannot be negative."
+        counts[field] = value
+
+    return {
+        "date": date,
+        "service": service,
+        **counts,
+        "total": sum(counts.values()),
+    }, None
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -66,20 +136,28 @@ def register():
         return redirect(url_for("index"))
 
     if request.method == "POST":
-        new_user = {
-            "username": request.form["username"],
-            "password": generate_password_hash(request.form["password"]),
-            "role": request.form["role"]
-        }
+        username = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        role = request.form.get("role", "")
+        if not username or not password:
+            flash("Username and password are required.", "danger")
+            return redirect(url_for("register"))
+        if role not in ("admin", "usher"):
+            flash("Please choose a valid role.", "danger")
+            return redirect(url_for("register"))
+
         users = load_users()
-        if any(u["username"] == new_user["username"] for u in users):
+        if any(u["username"] == username for u in users):
             flash("Username already exists.", "warning")
             return redirect(url_for("register"))
 
-        users.append(new_user)
-        with open(USERS_FILE, "w") as f:
-            json.dump(users, f, indent=4)
-            flash("New user registered successfully!", "success")
+        users.append({
+            "username": username,
+            "password": generate_password_hash(password),
+            "role": role,
+        })
+        save_users(users)
+        flash("New user registered successfully!", "success")
         return redirect(url_for("register"))
 
     return render_template("register.html")
@@ -90,23 +168,22 @@ def index():
         return redirect(url_for("login"))
 
     if request.method == "POST":
+        fields, error = parse_attendance_form(request.form)
+        if error:
+            flash(error, "danger")
+            return redirect(url_for("index"))
+
         data = load_data()
-        new_record = {
-            "date": request.form['date'],
-            "service": request.form['service'],
-            "males": int(request.form['males']),
-            "females": int(request.form['females']),
-            "children": int(request.form['children']),
-            "total": int(request.form['males']) + int(request.form['females']) + int(request.form['children']),
+        data.append({
+            **fields,
             "recorded_by": session["user"],
             "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        }
-        data.append(new_record)
+        })
         save_data(data)
         flash("Attendance recorded successfully!", "success")
         return redirect(url_for("index"))
 
-    return render_template("index.html")
+    return render_template("index.html", services=SERVICES)
 
 @app.route("/records")
 def records():
@@ -129,14 +206,18 @@ def edit(record_id):
         return redirect(url_for("records"))
 
     data = load_data()
+    if not 0 <= record_id < len(data):
+        flash("That record no longer exists.", "warning")
+        return redirect(url_for("records"))
+
     if request.method == "POST":
+        fields, error = parse_attendance_form(request.form)
+        if error:
+            flash(error, "danger")
+            return redirect(url_for("edit", record_id=record_id))
+
         data[record_id] = {
-            "date": request.form['date'],
-            "service": request.form['service'],
-            "males": int(request.form['males']),
-            "females": int(request.form['females']),
-            "children": int(request.form['children']),
-            "total": int(request.form['males']) + int(request.form['females']) + int(request.form['children']),
+            **fields,
             "recorded_by": session["user"],
             "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         }
@@ -144,7 +225,7 @@ def edit(record_id):
         flash("Attendance updated successfully!", "info")
         return redirect(url_for("records"))
 
-    return render_template("edit.html", record=data[record_id], record_id=record_id)
+    return render_template("edit.html", record=data[record_id], record_id=record_id, services=SERVICES)
 
 @app.route("/delete/<int:record_id>")
 def delete(record_id):

@@ -1,0 +1,17 @@
+# Virtual environments
+venv/
+.venv/
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Local data and secrets (never commit these)
+users.json
+.env
+
+# Generated exports
+*.xlsx
+
+# macOS
+.DS_Store
