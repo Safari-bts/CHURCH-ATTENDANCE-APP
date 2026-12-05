@@ -1,5 +1,7 @@
 from flask import Flask, render_template, request, redirect, url_for, session, flash, send_file
 from flask_sqlalchemy import SQLAlchemy
+from flask_wtf.csrf import CSRFProtect, CSRFError
+from sqlalchemy import inspect, text
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, date
 from collections import defaultdict
@@ -37,6 +39,10 @@ app.config["SQLALCHEMY_DATABASE_URI"] = database_url()
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {"pool_pre_ping": True}
 db = SQLAlchemy(app)
 
+# Every POST form must include {{ csrf_token() }}, so other websites
+# can't submit forms (like delete) on a logged-in user's behalf.
+csrf = CSRFProtect(app)
+
 # Old JSON files, imported into the database the first time it is empty.
 LEGACY_DATA_FILE = "attendance.json"
 LEGACY_USERS_FILE = "users.json"
@@ -68,6 +74,8 @@ class Attendance(db.Model):
     children = db.Column(db.Integer, nullable=False, default=0)
     recorded_by = db.Column(db.String(80), nullable=False)
     timestamp = db.Column(db.DateTime, nullable=False)
+    edited_by = db.Column(db.String(80), nullable=True)
+    edited_at = db.Column(db.DateTime, nullable=True)
 
     @property
     def total(self):
@@ -122,9 +130,28 @@ def import_legacy_data():
     db.session.commit()
 
 
+def add_missing_columns():
+    """create_all() doesn't add new columns to tables that already exist,
+    so add the ones introduced after the first release."""
+    existing = {c["name"] for c in inspect(db.engine).get_columns("attendance")}
+    new_columns = {"edited_by": "VARCHAR(80)", "edited_at": "TIMESTAMP"}
+    with db.engine.begin() as conn:
+        for name, sql_type in new_columns.items():
+            if name not in existing:
+                conn.execute(text(f"ALTER TABLE attendance ADD COLUMN {name} {sql_type}"))
+                print(f"Added column attendance.{name}.")
+
+
 with app.app_context():
     db.create_all()
+    add_missing_columns()
     import_legacy_data()
+
+
+@app.errorhandler(CSRFError)
+def handle_csrf_error(error):
+    flash("Your form expired. Please try again.", "warning")
+    return redirect(request.referrer or url_for("index"))
 
 
 def parse_attendance_form(form):
@@ -202,7 +229,8 @@ def register():
         flash("New user registered successfully!", "success")
         return redirect(url_for("register"))
 
-    return render_template("register.html")
+    users = User.query.order_by(User.role, User.username).all()
+    return render_template("register.html", users=users)
 
 
 @app.route("/", methods=["GET", "POST"])
@@ -221,7 +249,13 @@ def index():
         flash("Attendance recorded successfully!", "success")
         return redirect(url_for("index"))
 
-    return render_template("index.html", services=SERVICES)
+    all_records = Attendance.query.all()
+    stats = {
+        "count": len(all_records),
+        "overall": sum(r.total for r in all_records),
+        "latest": max(all_records, key=lambda r: (r.date, r.id), default=None),
+    }
+    return render_template("index.html", services=SERVICES, stats=stats)
 
 
 @app.route("/records")
@@ -258,8 +292,9 @@ def edit(record_id):
 
         for key, value in fields.items():
             setattr(record, key, value)
-        record.recorded_by = session["user"]
-        record.timestamp = now()
+        # Keep who first recorded it; note who changed it.
+        record.edited_by = session["user"]
+        record.edited_at = now()
         db.session.commit()
         flash("Attendance updated successfully!", "info")
         return redirect(url_for("records"))
@@ -267,7 +302,7 @@ def edit(record_id):
     return render_template("edit.html", record=record, record_id=record_id, services=SERVICES)
 
 
-@app.route("/delete/<int:record_id>")
+@app.route("/delete/<int:record_id>", methods=["POST"])
 def delete(record_id):
     if "user" not in session or session.get("role") != "admin":
         flash("You are not authorized to delete records.", "danger")
@@ -302,6 +337,8 @@ def export():
         "total": r.total,
         "recorded_by": r.recorded_by,
         "timestamp": r.timestamp.strftime("%Y-%m-%d %H:%M:%S"),
+        "edited_by": r.edited_by or "",
+        "edited_at": r.edited_at.strftime("%Y-%m-%d %H:%M:%S") if r.edited_at else "",
     } for r in data])
 
     # Build the file in memory so simultaneous exports can't clash.
@@ -319,7 +356,9 @@ def chart():
         return redirect(url_for("login"))
 
     week_data = defaultdict(lambda: {"males": 0, "females": 0, "children": 0})
+    service_totals = defaultdict(list)
     for record in Attendance.query.all():
+        service_totals[record.service].append(record.total)
         year, week, _ = record.date.isocalendar()
         week_data[(year, week)]["males"] += record.males
         week_data[(year, week)]["females"] += record.females
@@ -332,7 +371,14 @@ def chart():
     female_counts = [week_data[k]["females"] for k in keys]
     children_counts = [week_data[k]["children"] for k in keys]
 
-    return render_template("chart.html", weeks=weeks, males=male_counts, females=female_counts, children=children_counts)
+    # Average attendance per service, in the usual order of the week.
+    service_names = [s for s in SERVICES if s in service_totals]
+    service_names += sorted(s for s in service_totals if s not in SERVICES)
+    service_averages = [round(sum(service_totals[s]) / len(service_totals[s])) for s in service_names]
+
+    return render_template("chart.html", weeks=weeks, males=male_counts, females=female_counts,
+                           children=children_counts, service_names=service_names,
+                           service_averages=service_averages)
 
 
 if __name__ == "__main__":

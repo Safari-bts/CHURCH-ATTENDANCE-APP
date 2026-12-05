@@ -1,46 +1,59 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Login - Church Attendance</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-    .logo {
-        width: 100px;
-        height: 100px;
-        object-fit: cover;
-        border-radius: 50%;
-        display: block;
-        margin: 0 auto;
-    }
-    </style>
+{% extends "base.html" %}
+{% from "_macros.html" import flash_messages %}
 
-</head>
-<body>
-  <img src="{{ url_for('static', filename='BACKGROUND1.jpeg') }}" class="logo mb-3">
-  <h2 class="text-center mb-4"> Church Attendance App</h2>
+{% block title %}Sign in{% endblock %}
 
-<div class="container mt-5" style="max-width: 400px;">
-  
-    <h3 class="text-center mb-4">Login to Continue</h3>
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-          </div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
-    <form method="POST">
-        <label>Username:</label>
-        <input type="text" name="username" class="form-control mb-3" required>
+{% block body %}
+<div class="auth-wrap">
+    <div class="auth-card fade-up">
+        <img src="{{ url_for('static', filename='BACKGROUND1.jpeg') }}" alt="Church logo" class="auth-logo">
+        <div class="text-center mb-4">
+            <div class="eyebrow justify-content-center">Church Attendance</div>
+            <h1 class="h3 fw-bold mb-1">Welcome <span class="gradient-text">back</span></h1>
+            <p class="text-secondary mb-0">Sign in to record and review attendance.</p>
+        </div>
 
-        <label>Password:</label>
-        <input type="password" name="password" class="form-control mb-3" required>
-
-        <button type="submit" class="btn btn-primary w-100">Login</button>
-    </form>
+        <div class="glass glass-body">
+            {{ flash_messages() }}
+            <form method="POST">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="mb-3">
+                    <label class="form-label" for="username">Username</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-person"></i></span>
+                        <input type="text" id="username" name="username" class="form-control"
+                               autocomplete="username" autocapitalize="none" required autofocus>
+                    </div>
+                </div>
+                <div class="mb-4">
+                    <label class="form-label" for="password">Password</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-shield-lock"></i></span>
+                        <input type="password" id="password" name="password" class="form-control"
+                               autocomplete="current-password" required>
+                        <button type="button" class="btn btn-ghost" id="togglePassword" aria-label="Show password">
+                            <i class="bi bi-eye"></i>
+                        </button>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-glow w-100 py-3">
+                    <i class="bi bi-box-arrow-in-right"></i> Sign in
+                </button>
+            </form>
+        </div>
+        <p class="text-center meta mt-4 mb-0">Accounts are created by an admin.</p>
+    </div>
 </div>
-</body>
-</html>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.getElementById('togglePassword').addEventListener('click', function () {
+        const input = document.getElementById('password');
+        const show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        this.innerHTML = show ? '<i class="bi bi-eye-slash"></i>' : '<i class="bi bi-eye"></i>';
+        this.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    });
+</script>
+{% endblock %}

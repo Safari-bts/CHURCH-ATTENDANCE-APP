@@ -1,0 +1,70 @@
+{# Shared attendance form for the Record and Edit pages.
+   Pass `record` to pre-fill the fields; leave it out for a new record. #}
+{% macro attendance_form(services, record=None, submit_label='Save', submit_icon='bi-check2') %}
+<form method="POST" class="attendance-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="row g-3">
+        <div class="col-sm-5">
+            <label class="form-label" for="date">Date</label>
+            <input type="date" id="date" name="date" class="form-control"
+                   value="{{ record.date if record else '' }}" required>
+        </div>
+        <div class="col-sm-7">
+            <label class="form-label" for="service">Service</label>
+            <select id="service" name="service" class="form-select" required>
+                {% for s in services %}
+                <option value="{{ s }}" {% if record and record.service == s %}selected{% endif %}>{{ s }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        {% for field, label, icon in [('males', 'Males', 'bi-gender-male'),
+                                      ('females', 'Females', 'bi-gender-female'),
+                                      ('children', 'Children', 'bi-balloon')] %}
+        <div class="col-sm-4">
+            <label class="form-label d-flex align-items-center gap-2" for="{{ field }}">
+                <span class="dot {{ field }}"></span> {{ label }}
+            </label>
+            <div class="input-group count-input">
+                <span class="input-group-text"><i class="bi {{ icon }}"></i></span>
+                <input type="number" id="{{ field }}" name="{{ field }}" class="form-control count"
+                       min="0" step="1" inputmode="numeric" placeholder="0"
+                       value="{{ record[field] if record else '' }}" required>
+            </div>
+        </div>
+        {% endfor %}
+
+        <div class="col-12">
+            <div class="live-total">
+                <span><i class="bi bi-people me-2"></i>Total attendance</span>
+                <strong class="js-total">0</strong>
+            </div>
+        </div>
+
+        <div class="col-12">
+            <button type="submit" class="btn btn-glow w-100 py-3">
+                <i class="bi {{ submit_icon }}"></i> {{ submit_label }}
+            </button>
+        </div>
+    </div>
+</form>
+
+<script>
+    // Live total as the usher types.
+    document.querySelectorAll('.attendance-form').forEach(form => {
+        const inputs = form.querySelectorAll('.count');
+        const out = form.querySelector('.js-total');
+        const update = () => {
+            const sum = [...inputs].reduce((n, i) => n + (parseInt(i.value, 10) || 0), 0);
+            out.textContent = sum.toLocaleString();
+        };
+        inputs.forEach(i => i.addEventListener('input', update));
+        update();
+
+        // Default a new record's date to today.
+        const date = form.querySelector('input[name="date"]');
+        if (!date.value) date.valueAsDate = new Date(Date.now() - new Date().getTimezoneOffset() * 60000);
+    });
+</script>
+{% endmacro %}

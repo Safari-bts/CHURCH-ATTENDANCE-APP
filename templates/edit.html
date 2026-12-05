@@ -1,60 +1,30 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Edit Attendance</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+{% extends "base.html" %}
+{% from "_attendance_form.html" import attendance_form with context %}
 
-    <style>
-    .logo {
-        width: 100px;
-        height: 100px;
-        object-fit: cover;
-        border-radius: 50%;
-        display: block;
-        margin: 0 auto;
-    }
-    </style>
+{% block title %}Edit Record{% endblock %}
 
-</head>
-<body>
-    <img src="{{ url_for('static', filename='BACKGROUND1.jpeg') }}" class="logo mb-3">
-<div class="container mt-4" style="max-width: 500px;">
-    <h3 class="text-center mb-4">Edit Attendance</h3>
+{% block header %}
+<div class="page-header fade-up">
+    <a href="{{ url_for('records') }}" class="meta text-decoration-none d-inline-flex align-items-center gap-1 mb-2">
+        <i class="bi bi-arrow-left"></i> Back to records
+    </a>
+    <div class="eyebrow">Record #{{ record.id }}</div>
+    <h1>Edit attendance</h1>
+    <p>
+        Recorded by <strong>{{ record.recorded_by }}</strong> on {{ record.timestamp.strftime('%d %b %Y, %H:%M') }}
+        {% if record.edited_by %}
+        &middot; last edited by <strong>{{ record.edited_by }}</strong> on {{ record.edited_at.strftime('%d %b %Y, %H:%M') }}
+        {% endif %}
+    </p>
+</div>
+{% endblock %}
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="alert alert-{{ category }}" role="alert">{{ message }}</div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
-
-    <form method="POST">
-        <label>Date:</label>
-        <input type="date" name="date" value="{{ record.date }}" class="form-control mb-3" required>
-
-        <label>Service:</label>
-        <select name="service" class="form-control mb-3" required>
-            {% for s in services %}
-            <option value="{{ s }}" {% if record.service == s %}selected{% endif %}>{{ s }}</option>
-            {% endfor %}
-        </select>
-
-        <label>Males:</label>
-        <input type="number" min="0" step="1" name="males" value="{{ record.males }}" class="form-control mb-3" required>
-
-        <label>Females:</label>
-        <input type="number" min="0" step="1" name="females" value="{{ record.females }}" class="form-control mb-3" required>
-
-        <label>Children:</label>
-        <input type="number" min="0" step="1" name="children" value="{{ record.children }}" class="form-control mb-3" required>
-
-        <button type="submit" class="btn btn-primary w-100">Update Record</button>
-    </form>
-
-    <div class="text-center mt-3">
-        <a href="{{ url_for('records') }}">&larr; Back to Records</a>
+{% block content %}
+<div class="row">
+    <div class="col-lg-7 fade-up d1">
+        <div class="glass glass-body">
+            {{ attendance_form(services, record=record, submit_label='Save changes', submit_icon='bi-check2-circle') }}
+        </div>
     </div>
 </div>
-</body>
-</html>
+{% endblock %}

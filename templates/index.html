@@ -1,67 +1,56 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Record Attendance</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <style>
-        .logo {
-            width: 100px;
-            height: 100px;
-            object-fit: cover;
-            border-radius: 50%;
-            display: block;
-            margin: 0 auto;
-        }
-    </style>
-</head>
-<body>
-<div class="container mt-4" style="max-width: 500px;">
-    <img src="{{ url_for('static', filename='BACKGROUND1.jpeg') }}" class="logo mb-3">
-    <h2 class="text-center mb-4">Church Attendance App</h2>
+{% extends "base.html" %}
+{% from "_attendance_form.html" import attendance_form with context %}
 
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        {% for category, message in messages %}
-          <div class="alert alert-{{ category }} alert-dismissible fade show" role="alert">
-            {{ message }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-          </div>
-        {% endfor %}
-      {% endif %}
-    {% endwith %}
+{% block title %}Record Attendance{% endblock %}
 
-    <form method="POST">
-        <label>Date:</label>
-        <input type="date" name="date" class="form-control mb-3" required>
+{% block header %}
+<div class="page-header fade-up">
+    <div class="eyebrow">Live entry</div>
+    <h1>Record attendance</h1>
+    <p>Enter the headcount for a service. The total updates as you type.</p>
+</div>
+{% endblock %}
 
-        <label>Service:</label>
-        <select name="service" class="form-control mb-3" required>
-            {% for s in services %}
-            <option value="{{ s }}">{{ s }}</option>
-            {% endfor %}
-        </select>
+{% block content %}
+<div class="row g-4">
+    <div class="col-lg-7 fade-up d1">
+        <div class="glass glass-body">
+            {{ attendance_form(services, submit_label='Submit attendance', submit_icon='bi-send') }}
+        </div>
+    </div>
 
-        <label>Males:</label>
-        <input type="number" min="0" step="1" name="males" class="form-control mb-3" required>
-
-        <label>Females:</label>
-        <input type="number" min="0" step="1" name="females" class="form-control mb-3" required>
-
-        <label>Children:</label>
-        <input type="number" min="0" step="1" name="children" class="form-control mb-3" required>
-
-        <button type="submit" class="btn btn-success w-100">Submit Attendance</button>
-    </form>
-
-    <div class="text-center mt-3">
-        <a href="{{ url_for('records') }}">📊 View Records</a> |
-        <a href="{{ url_for('chart') }}">View Chart</a> |
-        {% if session.get('role') == 'admin' %}
-            <a href="{{ url_for('register') }}">Add User</a> |
-        {% endif %}
-        <a href="{{ url_for('logout') }}">Logout</a>
+    <div class="col-lg-5">
+        <div class="row g-3">
+            <div class="col-6 col-lg-12 fade-up d2">
+                <div class="glass stat total">
+                    <div class="stat-label"><span class="dot total"></span> All-time attendance</div>
+                    <div class="stat-value">{{ "{:,}".format(stats.overall) }}</div>
+                    <div class="stat-sub">across {{ stats.count }} service{{ '' if stats.count == 1 else 's' }}</div>
+                </div>
+            </div>
+            <div class="col-6 col-lg-12 fade-up d3">
+                <div class="glass stat">
+                    <div class="stat-label"><i class="bi bi-clock-history"></i> Latest service</div>
+                    {% if stats.latest %}
+                    <div class="stat-value">{{ "{:,}".format(stats.latest.total) }}</div>
+                    <div class="stat-sub">{{ stats.latest.service }} &middot; {{ stats.latest.date.strftime('%a %d %b %Y') }}</div>
+                    {% else %}
+                    <div class="stat-value">&mdash;</div>
+                    <div class="stat-sub">No services recorded yet</div>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="col-12 fade-up d4">
+                <div class="glass stat">
+                    <div class="stat-label"><i class="bi bi-lightning-charge"></i> Quick links</div>
+                    <div class="d-flex flex-wrap gap-2 mt-3">
+                        <a href="{{ url_for('records') }}" class="btn btn-ghost btn-sm"><i class="bi bi-table"></i> Records</a>
+                        <a href="{{ url_for('chart') }}" class="btn btn-ghost btn-sm"><i class="bi bi-graph-up-arrow"></i> Insights</a>
+                        <a href="{{ url_for('export') }}" class="btn btn-ghost btn-sm"><i class="bi bi-file-earmark-spreadsheet"></i> Export</a>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
-</body>
-</html>
-
+{% endblock %}
